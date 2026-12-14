@@ -1,0 +1,8 @@
+{
+  "name": "smartcook-zepp",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "@zeppos/zml": "^0.0.9"
+  }
+}

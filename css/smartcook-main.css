@@ -4505,6 +4505,282 @@ select:focus {
 }
 
 /* ==========================================================================
+   Modern refresh (Nextcloud-aligned)
+   Placed before the selectable themes so that data-theme blocks still win.
+   Uses Nextcloud tokens first, with the existing --smartcook-* tokens as the
+   public interface. Covers: calmer surfaces, visible focus, touch targets,
+   reduced motion, forced colors and text wrapping.
+   ========================================================================== */
+
+:root {
+	--smartcook-radius: var(--border-radius-large, 12px);
+	--smartcook-radius-element: var(--border-radius-element, 8px);
+	--smartcook-shadow: 0 2px 10px rgb(0 0 0 / 8%);
+	--smartcook-panel-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+	--smartcook-nav-active-bg: var(--color-primary-element-light, color-mix(in srgb, var(--smartcook-accent) 14%, var(--smartcook-surface)));
+	--smartcook-nav-active-text: var(--color-primary-element-light-text, var(--smartcook-text));
+	--smartcook-target-size: 36px;
+}
+
+@media (pointer: coarse) {
+	:root {
+		--smartcook-target-size: 44px;
+	}
+}
+
+:where(.smartcook-shell, .public-page) {
+	accent-color: var(--smartcook-accent);
+}
+
+/* Focus: visible for keyboard users, readable on every surface. */
+:where(#smartcook, #smartcook-public) :focus-visible {
+	outline: 2px solid var(--color-main-text, var(--smartcook-text));
+	outline-offset: 2px;
+	box-shadow: 0 0 0 4px var(--color-main-background, var(--smartcook-surface));
+}
+
+/* Sidebar navigation: soft pill instead of a hard inset bar. */
+.smartcook-sidebar {
+	gap: 24px;
+	padding: 20px 12px;
+}
+
+.smartcook-sidebar nav {
+	gap: 4px;
+}
+
+.smartcook-sidebar nav button,
+.smartcook-sidebar nav a {
+	min-height: max(var(--smartcook-target-size), 40px);
+	border-radius: var(--smartcook-radius-element);
+	transition: background-color .15s ease, color .15s ease;
+}
+
+.smartcook-sidebar nav button:hover,
+.smartcook-sidebar nav a:hover {
+	background: var(--color-background-hover, var(--smartcook-surface-soft));
+}
+
+.smartcook-sidebar nav button.active,
+.smartcook-sidebar nav a.active {
+	background: var(--smartcook-nav-active-bg);
+	color: var(--smartcook-nav-active-text);
+	box-shadow: none;
+}
+
+/* Page header and surfaces. */
+.page-header {
+	align-items: center;
+}
+
+.page-header h1 {
+	font-size: clamp(24px, 2.4vw, 30px);
+	font-weight: 650;
+	letter-spacing: -.015em;
+	text-wrap: balance;
+}
+
+.page-header p,
+.section-help {
+	text-wrap: pretty;
+}
+
+.panel {
+	transition: box-shadow .2s ease, border-color .2s ease;
+}
+
+.recipe-card {
+	transition: box-shadow .2s ease, transform .2s ease;
+}
+
+.recipe-card:hover {
+	box-shadow: var(--smartcook-shadow);
+}
+
+/* Buttons and fields. */
+.primary,
+.secondary,
+.ghost,
+.danger {
+	min-height: var(--smartcook-target-size);
+	border-radius: var(--smartcook-radius-element);
+	transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+:where(.smartcook-shell, .public-page) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+	border-radius: var(--smartcook-radius-element);
+	transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+:where(.smartcook-shell, .public-page) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select):not(textarea) {
+	min-height: var(--smartcook-target-size);
+}
+
+:where(.smartcook-shell, .public-page) :is(input, select, textarea):hover:not(:disabled) {
+	border-color: var(--smartcook-accent);
+}
+
+/* Blocking dialogs: lighter card, no scroll chaining. */
+.blocking-modal {
+	overscroll-behavior: contain;
+	backdrop-filter: blur(2px);
+}
+
+.blocking-modal-card {
+	border: 1px solid var(--smartcook-border);
+	border-radius: calc(var(--smartcook-radius) + 4px);
+}
+
+/* Keep focused elements clear of the sticky mobile navigation. */
+.smartcook-content {
+	scroll-padding-block: 24px 96px;
+}
+
+/* Long content never widens the layout. */
+.panel,
+.page-header > * {
+	min-width: 0;
+	overflow-wrap: break-word;
+}
+
+/* Native confirmation dialog (replaces window.confirm). */
+.smartcook-confirm {
+	width: min(420px, calc(100vw - 32px));
+	padding: 0;
+	border: 1px solid var(--smartcook-border);
+	border-radius: calc(var(--smartcook-radius) + 4px);
+	background: var(--smartcook-surface);
+	color: var(--smartcook-text);
+	box-shadow: 0 18px 60px rgb(0 0 0 / 28%);
+	overscroll-behavior: contain;
+}
+
+.smartcook-confirm::backdrop {
+	background: rgb(10 20 30 / 58%);
+}
+
+.smartcook-confirm-card {
+	display: grid;
+	gap: 20px;
+	padding: 24px;
+}
+
+.smartcook-confirm-card p {
+	margin: 0;
+	font-size: 16px;
+	text-wrap: pretty;
+}
+
+.smartcook-confirm .button-row {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 12px;
+}
+
+/* Toast notifications: fixed, top-center, independent of page scroll. */
+[data-smartcook-notices] {
+	position: fixed;
+	z-index: 10000;
+	inset-block-start: calc(var(--header-height, 50px) + 12px);
+	inset-inline: 0;
+	display: grid;
+	justify-items: center;
+	gap: 8px;
+	padding-inline: 16px;
+	pointer-events: none;
+}
+
+[data-smartcook-notices]:empty {
+	display: none;
+}
+
+[data-smartcook-notices] .notice {
+	position: static;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: min(560px, 100%);
+	max-width: 100%;
+	margin: 0;
+	padding: 12px 8px 12px 16px;
+	border-width: 1px;
+	border-inline-start-width: 4px;
+	border-radius: var(--smartcook-radius-element);
+	background: var(--smartcook-surface);
+	color: var(--smartcook-text);
+	box-shadow: 0 6px 24px rgb(0 0 0 / 22%);
+	overflow-wrap: anywhere;
+	pointer-events: auto;
+	animation: smartcook-toast-in .2s ease-out;
+}
+
+[data-smartcook-notices] .notice.error {
+	border-color: var(--color-error, #c00);
+	background: color-mix(in srgb, var(--color-error, #c00) 10%, var(--smartcook-surface));
+}
+
+[data-smartcook-notices] .notice.success {
+	border-color: var(--color-success, #16803c);
+}
+
+[data-smartcook-notices] .notice > span {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+[data-smartcook-notices] .notice button {
+	float: none;
+	display: inline-grid;
+	flex: 0 0 auto;
+	place-items: center;
+	min-width: var(--smartcook-target-size);
+	min-height: var(--smartcook-target-size);
+	border-radius: var(--smartcook-radius-element);
+	color: inherit;
+	font-size: 16px;
+}
+
+[data-smartcook-notices] .notice button:hover {
+	background: var(--color-background-hover, var(--smartcook-surface-soft));
+}
+
+@keyframes smartcook-toast-in {
+	from {
+		opacity: 0;
+		transform: translateY(-12px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:where(#smartcook, #smartcook-public) *:not(.loading-spinner),
+	:where(#smartcook, #smartcook-public) *::before,
+	:where(#smartcook, #smartcook-public) *::after {
+		animation-duration: .01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: .01ms !important;
+		scroll-behavior: auto !important;
+	}
+
+	.recipe-card:hover {
+		transform: none;
+	}
+}
+
+@media (forced-colors: active) {
+	.smartcook-sidebar nav button.active,
+	.smartcook-sidebar nav a.active {
+		outline: 2px solid Highlight;
+		outline-offset: -2px;
+	}
+
+	.panel,
+	.blocking-modal-card {
+		border: 1px solid CanvasText;
+	}
+}
+
+/* ==========================================================================
    Selectable UI themes
    Set on #smartcook / #smartcook-public via data-theme. Each block only
    overrides the design tokens defined at :root plus the few sidebar rules

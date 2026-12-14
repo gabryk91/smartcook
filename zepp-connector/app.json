@@ -1,0 +1,26 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1091824,
+    "appName": "SmartCook",
+    "appType": "app",
+    "version": { "code": 4, "name": "0.4.0" },
+    "icon": "icon.png",
+    "vender": "SmartCook",
+    "description": "Ricette SmartCook sul polso"
+  },
+  "permissions": ["data:os.device.info", "device:os.local_storage"],
+  "runtime": { "apiVersion": { "compatible": "4.0", "target": "4.0", "minVersion": "4.0" } },
+  "targets": {
+    "common": {
+      "module": {
+        "page": { "pages": ["page/index"] },
+        "app-side": { "path": "app-side/index" },
+        "setting": { "path": "setting/index" }
+      },
+      "platforms": [{ "st": "s", "dw": 390 }]
+    }
+  },
+  "i18n": { "it-IT": { "appName": "SmartCook" }, "en-US": { "appName": "SmartCook" } },
+  "defaultLanguage": "it-IT"
+}

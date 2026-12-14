@@ -62,6 +62,58 @@ final class MediaController extends BaseController {
 
     #[NoAdminRequired]
     #[NoCSRFRequired]
+    #[FrontpageRoute(verb: 'GET', url: '/media/{id}/watch-cover')]
+    public function watchCover(int $id): DataDisplayResponse|JSONResponse {
+        try {
+            $file = $this->files->read($id);
+            $mime = $this->safeMime((string)$file['mime']);
+            if (!in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'], true)) {
+                throw new \InvalidArgumentException('Unsupported image format');
+            }
+            $dimensions = @getimagesizefromstring($file['content']);
+            if ($dimensions === false || $dimensions[0] < 1 || $dimensions[1] < 1 || $dimensions[0] * $dimensions[1] > 20000000) {
+                throw new \InvalidArgumentException('Invalid or excessively large image');
+            }
+            if (!function_exists('imagecreatefromstring')) {
+                throw new \RuntimeException('Image conversion is unavailable');
+            }
+            $source = @imagecreatefromstring($file['content']);
+            if ($source === false) {
+                throw new \InvalidArgumentException('Image format is not supported by the server');
+            }
+            $scale = min(1, 320 / $dimensions[0], 160 / $dimensions[1]);
+            $width = max(1, (int)round($dimensions[0] * $scale));
+            $height = max(1, (int)round($dimensions[1] * $scale));
+            $thumbnail = imagecreatetruecolor($width, $height);
+            imagealphablending($thumbnail, false);
+            imagesavealpha($thumbnail, true);
+            imagecopyresampled($thumbnail, $source, 0, 0, 0, 0, $width, $height, $dimensions[0], $dimensions[1]);
+            ob_start();
+            try {
+                if (!imagepng($thumbnail)) {
+                    throw new \RuntimeException('Image conversion failed');
+                }
+                $content = ob_get_contents();
+            } finally {
+                ob_end_clean();
+                imagedestroy($source);
+                imagedestroy($thumbnail);
+            }
+            if (!is_string($content)) {
+                throw new \RuntimeException('Image conversion failed');
+            }
+            return new DataDisplayResponse($content, 200, [
+                'Content-Type' => 'image/png',
+                'Cache-Control' => 'private, max-age=3600',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        } catch (\Throwable $e) {
+            return $this->respond(static fn () => throw $e);
+        }
+    }
+
+    #[NoAdminRequired]
+    #[NoCSRFRequired]
     #[FrontpageRoute(verb: 'GET', url: '/media/{id}')]
     public function display(int $id): DataDisplayResponse|DataDownloadResponse|JSONResponse {
         try {

@@ -15,6 +15,7 @@ let messageTimer = 0;
 const fallbackTranslations = {
     it: {
         // Keep bundle-only UI text translated when the Nextcloud catalog has not been regenerated yet.
+        Confirm: 'Conferma',
         minutes: 'minuti',
         hours: 'ore',
         'Remove this ingredient?': 'Rimuovere questo ingrediente?',
@@ -282,6 +283,17 @@ const esc = (value) => String(value ?? '')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
 const attr = esc;
+const confirmDialog = (message, { danger = false } = {}) => new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'smartcook-confirm';
+    dialog.setAttribute('aria-labelledby', 'smartcook-confirm-message');
+    dialog.setAttribute('closedby', 'any');
+    dialog.innerHTML = `<form method="dialog" class="smartcook-confirm-card"><p id="smartcook-confirm-message">${esc(message)}</p><div class="button-row"><button class="ghost" value="cancel" autofocus>${esc(tr('Cancel'))}</button><button class="${danger ? 'danger' : 'primary'}" value="ok">${esc(tr('Confirm'))}</button></div></form>`;
+    dialog.addEventListener('close', () => { resolve(dialog.returnValue === 'ok'); dialog.remove(); });
+    dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close('cancel'); });
+    document.body.append(dialog);
+    dialog.showModal();
+});
 const safeExternalUrl = (value) => {
     const text = String(value ?? '');
     return /^https?:\/\//i.test(text) ? text : '';
@@ -962,12 +974,12 @@ async function renderRecipe(view, id) {
     view.querySelector('[data-share-recipe]')?.addEventListener('click', () => { void shareRecipe(recipe); });
 }
 function bindRowRemoval(container) {
-    container.querySelectorAll('[data-remove-row]').forEach(button => button.addEventListener('click', () => {
+    container.querySelectorAll('[data-remove-row]').forEach(button => button.addEventListener('click', async () => {
         const row = button.closest('[data-ingredient-row], [data-step-row]');
         if (!row)
             return;
         const message = row.matches('[data-step-row]') ? 'Remove this step?' : 'Remove this ingredient?';
-        if (!window.confirm(tr(message)))
+        if (!await confirmDialog(tr(message), { danger: true }))
             return;
 		const holder = row.parentElement;
         row.remove();
@@ -1216,7 +1228,7 @@ async function renderEditor(view, id) {
                 await paint();
         });
         view.querySelector('[data-delete-recipe]')?.addEventListener('click', async () => {
-            if (!recipe.id || !window.confirm(tr('Delete this recipe permanently?')))
+            if (!recipe.id || !await confirmDialog(tr('Delete this recipe permanently?'), { danger: true }))
                 return;
             await working(() => request(`/recipes/${recipe.id}`, { method: 'DELETE' }));
             showNotice(tr('Recipe deleted'));
@@ -1246,7 +1258,7 @@ async function renderEditor(view, id) {
             await paint();
         });
         view.querySelector('[data-remove-cover]')?.addEventListener('click', async () => {
-            if (!recipe.id || !window.confirm(tr('Remove cover?')))
+            if (!recipe.id || !await confirmDialog(tr('Remove cover?'), { danger: true }))
                 return;
             await working(() => request(`/recipes/${recipe.id}`, { method: 'PUT', json: { recipe: { ...recipe, imagePath: null } } }));
             recipe.imagePath = null;
@@ -1254,7 +1266,7 @@ async function renderEditor(view, id) {
             await paint();
         });
         view.querySelectorAll('[data-delete-media]').forEach(button => button.addEventListener('click', async () => {
-            if (!recipe.id || !window.confirm(tr('Remove attachment?')))
+            if (!recipe.id || !await confirmDialog(tr('Remove attachment?'), { danger: true }))
                 return;
             await working(() => request(`/recipes/${recipe.id}/media/${asNumber(button.dataset.deleteMedia)}`, { method: 'DELETE' }));
             recipe = (await request(`/recipes/${recipe.id}`)).recipe;
@@ -1296,7 +1308,7 @@ async function loadShares(view, recipeId) {
     const shares = (await request(`/recipes/${recipeId}/shares`)).shares;
     holder.innerHTML = shares.length ? shares.map(share => `<div class="share-item"><div><strong>${esc(share.type === 'link' ? tr('Public link') : share.shareWith)}</strong><small>${share.url ? `<a href="${attr(share.url)}" target="_blank" rel="noopener">${esc(tr('Open link'))}</a>` : esc(String(share.type || ''))}${share.passwordProtected ? ` - ${esc(tr('password protected'))}` : ''}</small></div><button class="icon-button danger" data-delete-share="${attr(share.id)}" type="button">${fa('xmark')}</button></div>`).join('') : `<p>${esc(tr('Not shared yet'))}</p>`;
     holder.querySelectorAll('[data-delete-share]').forEach(button => button.addEventListener('click', async () => {
-        if (!window.confirm(tr('Delete this share?')))
+        if (!await confirmDialog(tr('Delete this share?'), { danger: true }))
             return;
         await working(() => request(`/recipes/${recipeId}/shares/${asNumber(button.dataset.deleteShare)}`, { method: 'DELETE' }));
         await loadShares(view, recipeId);
@@ -1309,7 +1321,7 @@ async function loadVersions(view, recipeId) {
     const versions = (await request(`/recipes/${recipeId}/versions`)).versions;
     holder.innerHTML = versions.length ? versions.slice(0, 20).map(version => `<div class="version-item"><div><strong>v${version.revision}</strong><small>${esc(new Date(version.createdAt * 1000).toLocaleString())} - ${esc(version.userId)}</small></div><button class="ghost" data-restore-version="${version.revision}" type="button">${esc(tr('Restore'))}</button></div>`).join('') : `<p>${esc(tr('No versions yet'))}</p>`;
     holder.querySelectorAll('[data-restore-version]').forEach(button => button.addEventListener('click', async () => {
-        if (!window.confirm(tr('Restore this version?')))
+        if (!await confirmDialog(tr('Restore this version?')))
             return;
         await working(() => request(`/recipes/${recipeId}/restore/${asNumber(button.dataset.restoreVersion)}`, { method: 'POST', json: {} }));
         showNotice(tr('Version restored'));
@@ -1441,7 +1453,7 @@ async function renderImport(view) {
 				}
                 inbox.querySelector('[data-refresh-external-imports]')?.addEventListener('click', loadInbox);
                 inbox.querySelectorAll('[data-delete-external-import]').forEach(button => button.addEventListener('click', async () => {
-                    if (!window.confirm(tr('Delete this received import?')))
+                    if (!await confirmDialog(tr('Delete this received import?'), { danger: true }))
                         return;
                     await working(() => request(`/import/jobs/${button.dataset.deleteExternalImport}`, { method: 'DELETE' }));
                     await loadInbox();
@@ -1800,7 +1812,7 @@ async function renderPlanner(view) {
         view.querySelector('[data-week-today]')?.addEventListener('click', () => { weekStart = startOfWeek(new Date()); void load(); });
 		bindRecipeSearchPicker(view);
 		view.querySelector('[data-clear-week]')?.addEventListener('click', async () => {
-			if (!window.confirm(tr('Clear all meals from this week?')))
+			if (!await confirmDialog(tr('Clear all meals from this week?'), { danger: true }))
 				return;
 			await working(() => Promise.all(meals.map(meal => request(`/planner/${meal.id}`, { method: 'DELETE' }))));
 			await load();
@@ -1814,7 +1826,7 @@ async function renderPlanner(view) {
         view.querySelectorAll('[data-select-date]').forEach(button => button.addEventListener('click', () => { const input = view.querySelector('[data-meal-date]'); if (input)
             input.value = button.dataset.selectDate || ''; }));
         view.querySelectorAll('[data-delete-meal]').forEach(button => button.addEventListener('click', async () => {
-            if (!window.confirm(tr('Delete this meal?')))
+            if (!await confirmDialog(tr('Delete this meal?'), { danger: true }))
                 return;
             await working(() => request(`/planner/${asNumber(button.dataset.deleteMeal)}`, { method: 'DELETE' }));
             await load();
@@ -1913,7 +1925,7 @@ async function renderShopping(view) {
             void addItem();
         } });
         view.querySelector('[data-delete-list]')?.addEventListener('click', async () => {
-            if (!selected || !window.confirm(tr('Delete this shopping list?')))
+            if (!selected || !await confirmDialog(tr('Delete this shopping list?'), { danger: true }))
                 return;
             await working(() => request(`/shopping/${selected.id}`, { method: 'DELETE' }));
             selected = null;
@@ -2043,7 +2055,7 @@ async function renderAdministration(view) {
             view.querySelectorAll('[data-refinement-cover]').forEach(input => input.addEventListener('change', () => { const id = asNumber(input.dataset.refinementCover); const selection = refinementSelection.get(id) || { fields: new Set(), addCover: false }; selection.addCover = input.checked; refinementSelection.set(id, selection); renderRefinement(); }));
             view.querySelector('[data-refinement-apply]')?.addEventListener('click', async () => {
                 const proposals = refinementProposals.map(item => { const selection = refinementSelection.get(asNumber(item.recipeId)); return { recipeId: item.recipeId, fields: Object.fromEntries(Object.entries(item.proposal || {}).filter(([field]) => selection?.fields.has(field))), addCover: !!selection?.addCover }; }).filter(item => Object.keys(item.fields).length || item.addCover);
-                if (!proposals.length || !window.confirm(tr('Apply the approved changes to the selected recipes?'))) return;
+                if (!proposals.length || !await confirmDialog(tr('Apply the approved changes to the selected recipes?'))) return;
                 const modal = view.querySelector('[data-refinement-applying]');
                 if (modal) modal.hidden = false;
                 try {
@@ -2074,7 +2086,7 @@ async function renderAdministration(view) {
         view.querySelectorAll('[data-refinement-cover]').forEach(input => input.addEventListener('change', () => { const id = asNumber(input.dataset.refinementCover); const selection = refinementSelection.get(id) || { fields: new Set(), addCover: false }; selection.addCover = input.checked; refinementSelection.set(id, selection); renderRefinement(); }));
         view.querySelector('[data-refinement-apply]')?.addEventListener('click', async () => {
             const proposals = refinementProposals.map(item => { const selection = refinementSelection.get(asNumber(item.recipeId)); return { recipeId: item.recipeId, fields: Object.fromEntries(Object.entries(item.proposal || {}).filter(([field]) => selection?.fields.has(field))), addCover: !!selection?.addCover }; }).filter(item => Object.keys(item.fields).length || item.addCover);
-            if (!proposals.length || !window.confirm(tr('Apply the approved changes to the selected recipes?'))) return;
+            if (!proposals.length || !await confirmDialog(tr('Apply the approved changes to the selected recipes?'))) return;
             const response = await working(() => request('/recipes/refinement/apply', { method: 'POST', json: { proposals } }));
             showNotice(`${asNumber(response.changed)} ${tr('recipes updated')}`);
             refinementProposals = [];
@@ -2135,7 +2147,7 @@ async function renderAdministration(view) {
         });
         view.querySelector('[data-delete-selected-recipes]')?.addEventListener('click', async () => {
             const recipeIds = [...selectedRecipeIds];
-            if (!recipeIds.length || !window.confirm(tr('Delete the selected recipes? This cannot be undone.'))) return;
+            if (!recipeIds.length || !await confirmDialog(tr('Delete the selected recipes? This cannot be undone.'), { danger: true })) return;
             const response = await working(() => request('/recipes/delete', { method: 'POST', json: { recipeIds } }));
             showNotice(`${asNumber(response.changed)} ${tr('recipes deleted')}`);
             selectedRecipeIds.clear();
@@ -2151,7 +2163,7 @@ async function renderAdministration(view) {
         const selectedIds = () => [...selectedRecipeIds];
         const bindSelectionAction = (selector, action, message) => view.querySelectorAll(selector).forEach(button => button.addEventListener('click', async () => {
             const [kind, id] = String(button.getAttribute(selector.slice(1, -1)) || '').split(':');
-            if (!selectedIds().length || !window.confirm(message)) return;
+            if (!selectedIds().length || !await confirmDialog(message, { danger: true })) return;
             const response = await working(() => request(`/taxonomy/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/${action}`, { method: 'POST', json: { recipeIds: selectedIds() } }));
             showNotice(`${asNumber(response.changed)} ${tr('recipes updated')}`);
             await load();
@@ -2168,7 +2180,7 @@ async function renderAdministration(view) {
         }));
         view.querySelectorAll('[data-taxonomy-delete]').forEach(button => button.addEventListener('click', async () => {
             const [kind, id] = String(button.getAttribute('data-taxonomy-delete') || '').split(':');
-            if (!window.confirm(tr('Delete this value and remove it from all your recipes?'))) return;
+            if (!await confirmDialog(tr('Delete this value and remove it from all your recipes?'), { danger: true })) return;
             await working(() => request(`/taxonomy/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`, { method: 'DELETE' }));
             showNotice(tr('Value deleted'));
             await load();
@@ -2264,7 +2276,7 @@ async function renderSettings(view) {
         await renderSettings(view);
     });
     view.querySelector('[data-fill-missing-covers]')?.addEventListener('click', async () => {
-        if (!window.confirm(tr('This will search for and download covers for all your recipes without an image. Continue?')))
+        if (!await confirmDialog(tr('This will search for and download covers for all your recipes without an image. Continue?')))
             return;
         let remaining = 1;
         let succeeded = 0;
